@@ -1,0 +1,13 @@
+{
+  "itemGroup.imccore": "Example Mod Tab",
+  "block.imccore.example_block": "Example Block",
+  "item.imccore.example_item": "Example Item",
+
+  "imccore.configuration.title": "IMCCore Configs",
+  "imccore.configuration.section.imccore.common.toml": "IMCCore Configs",
+  "imccore.configuration.section.imccore.common.toml.title": "IMCCore Configs",
+  "imccore.configuration.items": "Item List",
+  "imccore.configuration.logDirtBlock": "Log Dirt Block",
+  "imccore.configuration.magicNumberIntroduction": "Magic Number Text",
+  "imccore.configuration.magicNumber": "Magic Number"
+}
