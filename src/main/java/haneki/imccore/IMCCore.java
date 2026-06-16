@@ -1,7 +1,9 @@
 package haneki.imccore;
 
+import haneki.imccore.command.*;
+import haneki.imccore.text.stringParser;
+import net.neoforged.neoforge.event.ServerChatEvent;
 import org.slf4j.Logger;
-
 import com.mojang.logging.LogUtils;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -25,9 +27,15 @@ public class IMCCore {
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
+
     }
 
     @SubscribeEvent
     public void onServerStarting(ServerStartingEvent event) {
+    }
+
+    @SubscribeEvent
+    public void onRegisterChat(ServerChatEvent event){
+        event.setMessage(stringParser.stringToText(event.getMessage().getString()));
     }
 }
