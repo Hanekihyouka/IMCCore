@@ -18,5 +18,6 @@ public class IMCCoreCommand {
         removeName.register(event.getDispatcher());
         rename.register(event.getDispatcher());
         setLoreLine.register(event.getDispatcher());
+        link.register(event.getDispatcher());
     }
 }
