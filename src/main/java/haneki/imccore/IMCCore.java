@@ -1,8 +1,14 @@
 package haneki.imccore;
 
-import haneki.imccore.command.*;
 import haneki.imccore.text.stringParser;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.ServerChatEvent;
+import net.neoforged.neoforge.event.entity.player.UseItemOnBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 import net.neoforged.bus.api.IEventBus;
@@ -13,6 +19,8 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+
+import static net.neoforged.neoforge.event.entity.player.UseItemOnBlockEvent.UsePhase.ITEM_AFTER_BLOCK;
 
 @Mod(IMCCore.MODID)
 public class IMCCore {
@@ -37,5 +45,52 @@ public class IMCCore {
     @SubscribeEvent
     public void onRegisterChat(ServerChatEvent event){
         event.setMessage(stringParser.stringToText(event.getMessage().getString()));
+    }
+
+    @SubscribeEvent
+    public void onBlockBreak(BlockEvent.BreakEvent event){
+        String block = BuiltInRegistries.BLOCK.getKey(event.getState().getBlock()).toString();
+        if (Config.Restricted_Item.get().contains(block)){
+            if (!Config.Restricted_Dimension.get().contains(((Level) event.getLevel()).dimension().location().toString())){
+                event.getPlayer().sendSystemMessage(Component.literal("你只能在以下维度破坏 " + block).withColor(-65536));
+                for (String s : Config.Restricted_Dimension.get()) {
+                    event.getPlayer().sendSystemMessage(Component.literal(s));
+                }
+                event.setCanceled(true);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onBlockPlace(BlockEvent.EntityPlaceEvent event){
+        String block = BuiltInRegistries.BLOCK.getKey(event.getState().getBlock()).toString();
+        if (Config.Restricted_Item.get().contains(block)){
+            if (!Config.Restricted_Dimension.get().contains(((Level) event.getLevel()).dimension().location().toString())){
+                Entity e = event.getEntity();
+                if (e instanceof Player){
+                    e.sendSystemMessage(Component.literal("你只能在以下维度放置 " + block).withColor(-65536));
+                    for (String s : Config.Restricted_Dimension.get()) {
+                        e.sendSystemMessage(Component.literal(s));
+                    }
+                }
+                event.setCanceled(true);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onItemUse(UseItemOnBlockEvent event){
+        if (event.getUsePhase() == ITEM_AFTER_BLOCK){
+            String item = BuiltInRegistries.ITEM.getKey(event.getItemStack().getItem()).toString();
+            if (Config.Restricted_Item.get().contains(item)){
+                if (!Config.Restricted_Dimension.get().contains(event.getLevel().dimension().location().toString())){
+                    event.getPlayer().sendSystemMessage(Component.literal("你只能在以下维度使用 " + item).withColor(-65536));
+                    for (String s : Config.Restricted_Dimension.get()) {
+                        event.getPlayer().sendSystemMessage(Component.literal(s));
+                    }
+                    event.setCanceled(true);
+                }
+            }
+        }
     }
 }
