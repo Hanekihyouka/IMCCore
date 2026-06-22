@@ -12,7 +12,6 @@ public class link {
     static public void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("link")
-                        .requires(CommandSourceStack::isPlayer)
                         .then(Commands.argument("website", StringArgumentType.greedyString())
                                 .then(Commands.argument("description", StringArgumentType.greedyString())
                                         .executes(context -> broadcast(context.getSource(), StringArgumentType.getString(context, "website"), StringArgumentType.getString(context, "description"))))
