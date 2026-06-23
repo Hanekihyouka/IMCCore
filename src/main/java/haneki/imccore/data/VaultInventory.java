@@ -1,7 +1,6 @@
 package haneki.imccore.data;
 
 import haneki.imccore.api.IVaultInventory;
-
 import haneki.imccore.api.MenuBuilder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
@@ -20,6 +19,8 @@ public class VaultInventory implements IVaultInventory {
     private final NonNullList<ItemStack> contents;
 
     private MenuBuilder menuBuilder = null;
+
+    private Component displayname = Component.empty();
 
     public VaultInventory(NonNullList<ItemStack> contents) {
         if (!contents.isEmpty()){
@@ -127,6 +128,10 @@ public class VaultInventory implements IVaultInventory {
 
     @Override
     public Component getDisplayName() {
-        return Component.empty();
+        return displayname;
+    }
+
+    public void setDisplayname(Component name){
+        this.displayname = name;
     }
 }

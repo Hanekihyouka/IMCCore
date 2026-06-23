@@ -5,6 +5,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.item.ItemStack;
@@ -52,7 +53,7 @@ public class VaultSavedData extends SavedData {
         return vaults;
     }
 
-    public VaultInventory getVault(UUID player_uuid, UUID vault_uuid) {
+    public VaultInventory getVaultOrCreate(UUID player_uuid, UUID vault_uuid) {
         if (vaults.containsKey(player_uuid)){
              if (vaults.get(player_uuid).containsKey(vault_uuid)){
                  return vaults.get(player_uuid).get(vault_uuid);
@@ -77,6 +78,9 @@ public class VaultSavedData extends SavedData {
             players.forEach((vault_uuid, vaultInventory) -> {
                 CompoundTag vaultCompound = new CompoundTag();
                 vaultCompound.putUUID("vault_uuid", vault_uuid);
+                if (!vaultInventory.getDisplayName().getString().isBlank()){
+                    vaultCompound.putString("name", Component.Serializer.toJson(vaultInventory.getDisplayName(), registries));
+                }
                 vaultCompound.put("Inventory", vaultInventory.saveToTag(registries));
                 vaultCompounds.add(vaultCompound);
             });
@@ -96,7 +100,11 @@ public class VaultSavedData extends SavedData {
                 CompoundTag vaultInstance = (CompoundTag) vaultCompound;
                 NonNullList<ItemStack> vaultInventoryItems = NonNullList.withSize(27, ItemStack.EMPTY);
                 ContainerHelper.loadAllItems(vaultInstance.getCompound("Inventory"), vaultInventoryItems, registries);
-                INSTANCE.addVault(playerCompound.getUUID("player_uuid"), vaultInstance.getUUID("vault_uuid"), new VaultInventory(vaultInventoryItems));
+                VaultInventory vi = new VaultInventory(vaultInventoryItems);
+                if (vaultInstance.contains("name")){
+                    vi.setDisplayname(Component.Serializer.fromJson(vaultInstance.getString("name"), registries));
+                }
+                INSTANCE.addVault(playerCompound.getUUID("player_uuid"), vaultInstance.getUUID("vault_uuid"), vi);
             });
         });
         return INSTANCE;
