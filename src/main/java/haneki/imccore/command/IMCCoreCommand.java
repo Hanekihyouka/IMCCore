@@ -9,6 +9,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 public class IMCCoreCommand {
     @SubscribeEvent
     public static void registerCommand(RegisterCommandsEvent event) {
+        vault.register(event.getDispatcher());
         addLoreLine.register(event.getDispatcher());
         glow.register(event.getDispatcher());
         insertLoreLine.register(event.getDispatcher());

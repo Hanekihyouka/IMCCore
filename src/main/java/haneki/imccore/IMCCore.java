@@ -1,14 +1,18 @@
 package haneki.imccore;
 
+import haneki.imccore.data.VaultSavedData;
 import haneki.imccore.text.stringParser;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.entity.player.UseItemOnBlockEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 import net.neoforged.bus.api.IEventBus;
@@ -40,6 +44,16 @@ public class IMCCore {
 
     @SubscribeEvent
     public void onServerStarting(ServerStartingEvent event) {
+        MinecraftServer server = event.getServer();
+        VaultSavedData.INSTANCE.clear();
+        ServerLevel overworld = server.overworld();
+        VaultSavedData.INSTANCE = overworld.getDataStorage().computeIfAbsent(VaultSavedData.getPersistentStateType(server), "imcc_vault");
+        VaultSavedData.INSTANCE.setDirty();
+    }
+
+    @SubscribeEvent
+    public void serverStarted(ServerStartedEvent event) {
+
     }
 
     @SubscribeEvent
