@@ -1,6 +1,7 @@
 package haneki.imccore.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import haneki.imccore.data.VaultInventory;
 import haneki.imccore.data.VaultSavedData;
@@ -55,6 +56,26 @@ public class vault {
                             })
                         )))
                     )
+                    .then(Commands.literal("set_type")
+                        .then(Commands.argument("player_uuid", StringArgumentType.string())
+                        .then(Commands.argument("vault_uuid", StringArgumentType.string())
+                        .then(Commands.argument("type", IntegerArgumentType.integer(0))
+                            .executes( c -> {
+                                String player_uuid = StringArgumentType.getString(c, "player_uuid");
+                                String vault_uuid = StringArgumentType.getString(c, "vault_uuid");
+                                UUID uuid_p, uuid_v;
+                                try {
+                                    uuid_p = UUID.fromString(player_uuid);
+                                    uuid_v = UUID.fromString(vault_uuid);
+                                } catch (IllegalArgumentException exception) {
+                                    c.getSource().sendFailure(Component.literal("Invalid UUID: " + player_uuid + " or " + vault_uuid));
+                                    return 0;
+                                }
+                                VaultSavedData.INSTANCE.getVaultOrCreate(uuid_p, uuid_v).setType(IntegerArgumentType.getInteger(c, "type"));
+                                return 1;
+                            })
+                        )))
+                    )
                     .then(Commands.literal("open")
                         .then(Commands.argument("player_uuid", StringArgumentType.string())
                         .then(Commands.argument("vault_uuid", StringArgumentType.string())
@@ -99,8 +120,13 @@ public class vault {
                             c.getSource().sendSystemMessage(Component.literal("该玩家有以下保险库，点击打开："));
                             VaultSavedData.INSTANCE.getPlayerVaults(uuid_p).keySet().forEach(key -> {
                                 ClickEvent click = new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/vault open " + uuid_p + " " + key);
+                                VaultInventory vi = VaultSavedData.INSTANCE.getVaultOrCreate(uuid_p, key);
                                 MutableComponent link = Component.literal(key.toString());
-                                c.getSource().sendSystemMessage(link.setStyle(link.getStyle().withClickEvent(click)));
+                                switch (vi.getType()){
+                                    case GIFT : link.append("\uD83C\uDF81");break;
+                                    default : link.append("\uD83D\uDCE6");break;
+                                }
+                                c.getSource().sendSystemMessage(link.setStyle(link.getStyle().withClickEvent(click)).append(vi.getDisplayName()));
                             });
                             return 1;
                         }))

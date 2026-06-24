@@ -22,6 +22,8 @@ public class VaultInventory implements IVaultInventory {
 
     private Component displayname = Component.empty();
 
+    private VaultType type = VaultType.VAULT;
+
     public VaultInventory(NonNullList<ItemStack> contents) {
         if (!contents.isEmpty()){
             this.contents = contents;
@@ -133,5 +135,20 @@ public class VaultInventory implements IVaultInventory {
 
     public void setDisplayname(Component name){
         this.displayname = name;
+    }
+
+    public VaultType getType() {
+        return type;
+    }
+
+    public void setType(VaultType vaultType) {
+        this.type = vaultType;
+    }
+
+    public void setType(int vaultType) {
+        switch (vaultType){
+            case 0 : setType(VaultType.VAULT); break;
+            case 1 : setType(VaultType.GIFT); break;
+        }
     }
 }

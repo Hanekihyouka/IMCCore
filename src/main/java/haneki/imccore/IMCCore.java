@@ -1,15 +1,19 @@
 package haneki.imccore;
 
 import haneki.imccore.data.VaultSavedData;
+import haneki.imccore.data.VaultType;
 import haneki.imccore.text.stringParser;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.ServerChatEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.UseItemOnBlockEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -59,6 +63,27 @@ public class IMCCore {
     @SubscribeEvent
     public void onRegisterChat(ServerChatEvent event){
         event.setMessage(stringParser.stringToText(event.getMessage().getString()));
+    }
+
+    @SubscribeEvent
+    public void onPlayerJoin(PlayerEvent.PlayerLoggedInEvent event){
+        Player player = event.getEntity();
+        if (VaultSavedData.INSTANCE.exist(player.getUUID())){
+            if (!VaultSavedData.INSTANCE.getPlayerVaults(player.getUUID()).isEmpty()) {
+                VaultSavedData.INSTANCE.getPlayerVaults(player.getUUID()).forEach((vault, vi) -> {
+                    if (vi.getType() == VaultType.GIFT) {
+                        ClickEvent click = new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/gift open " + vault);
+                        MutableComponent link = Component.literal("\uD83C\uDF81");
+                        if (vi.getDisplayName().getString().isBlank()) {
+                            link.append("神秘礼品");
+                        } else {
+                            link.append(vi.getDisplayName());
+                        }
+                        player.sendSystemMessage(link.setStyle(link.getStyle().withClickEvent(click)));
+                    }
+                });
+            }
+        }
     }
 
     @SubscribeEvent

@@ -27,9 +27,17 @@ public class VaultSavedData extends SavedData {
         return new SavedData.Factory<>(VaultSavedData::new, (nbt, lookupRegistry) -> VaultSavedData.load(nbt, lookupRegistry, server), null);
     }
 
+    public boolean exist(UUID player_uuid){
+        return vaults.containsKey(player_uuid);
+    }
+
+    public boolean exist(UUID player_uuid, UUID vault_uuid){
+        return exist(player_uuid) && vaults.get(player_uuid).containsKey(vault_uuid);
+    }
+
     public void addVault(UUID player_uuid, UUID vault_uuid, VaultInventory vaultInventory){
-        if (vaults.containsKey(player_uuid)){
-            if (!vaults.get(player_uuid).containsKey(vault_uuid)){
+        if (exist(player_uuid)){
+            if (!exist(player_uuid, vault_uuid)){
                 vaults.get(player_uuid).put(vault_uuid, vaultInventory);
             }
         }else {
@@ -41,12 +49,14 @@ public class VaultSavedData extends SavedData {
 
     public void createEmptyVault(UUID player_uuid, UUID vault_uuid){
         addVault(player_uuid, vault_uuid, new VaultInventory(NonNullList.withSize(27, ItemStack.EMPTY)));
+        INSTANCE.setDirty();
     }
 
     public void deleteVault(UUID player_uuid, UUID vault_uuid){
-        if (vaults.containsKey(player_uuid)){
+        if (exist(player_uuid)){
             vaults.get(player_uuid).remove(vault_uuid);
         }
+        INSTANCE.setDirty();
     }
 
     public Map<UUID, Map<UUID, VaultInventory>> get(){
@@ -54,12 +64,9 @@ public class VaultSavedData extends SavedData {
     }
 
     public VaultInventory getVaultOrCreate(UUID player_uuid, UUID vault_uuid) {
-        if (vaults.containsKey(player_uuid)){
-             if (vaults.get(player_uuid).containsKey(vault_uuid)){
-                 return vaults.get(player_uuid).get(vault_uuid);
-             }
+        if (!exist(player_uuid, vault_uuid)) {
+            createEmptyVault(player_uuid, vault_uuid);
         }
-        createEmptyVault(player_uuid, vault_uuid);
         return vaults.get(player_uuid).get(vault_uuid);
     }
 
@@ -77,6 +84,7 @@ public class VaultSavedData extends SavedData {
             ListTag vaultCompounds = new ListTag();
             players.forEach((vault_uuid, vaultInventory) -> {
                 CompoundTag vaultCompound = new CompoundTag();
+                vaultCompound.putInt("type", vaultInventory.getType().ordinal());
                 vaultCompound.putUUID("vault_uuid", vault_uuid);
                 if (!vaultInventory.getDisplayName().getString().isBlank()){
                     vaultCompound.putString("name", Component.Serializer.toJson(vaultInventory.getDisplayName(), registries));
@@ -101,6 +109,9 @@ public class VaultSavedData extends SavedData {
                 NonNullList<ItemStack> vaultInventoryItems = NonNullList.withSize(27, ItemStack.EMPTY);
                 ContainerHelper.loadAllItems(vaultInstance.getCompound("Inventory"), vaultInventoryItems, registries);
                 VaultInventory vi = new VaultInventory(vaultInventoryItems);
+                if (vaultInstance.contains("type")){
+                    vi.setType(vaultInstance.getInt("type"));
+                }
                 if (vaultInstance.contains("name")){
                     vi.setDisplayname(Component.Serializer.fromJson(vaultInstance.getString("name"), registries));
                 }
