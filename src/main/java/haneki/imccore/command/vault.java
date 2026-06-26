@@ -21,7 +21,39 @@ public class vault {
         dispatcher.register(
                 Commands.literal("vault").requires(CommandSourceStack::isPlayer).requires(commandSourceStack -> commandSourceStack.hasPermission(2))
                     .then(Commands.literal("list")
-                        .executes( c -> {
+                    .then(Commands.argument("player_uuid", StringArgumentType.string())
+                        .executes(c->{
+                            String player_uuid = StringArgumentType.getString(c, "player_uuid");
+                            UUID uuid_p;
+                            try {
+                                uuid_p = UUID.fromString(player_uuid);
+                            } catch (IllegalArgumentException exception) {
+                                c.getSource().sendFailure(Component.literal("Invalid UUID: " + player_uuid));
+                                return 0;
+                            }
+                            // 列出该玩家下的所有保险库
+                            if (VaultSavedData.INSTANCE.getPlayerVaults(uuid_p) == null){
+                                c.getSource().sendSystemMessage(Component.literal("没有可用的保险库。"));
+                                return 1;
+                            }
+                            c.getSource().sendSystemMessage(Component.literal("该玩家有以下保险库，点击打开："));
+                            VaultSavedData.INSTANCE.getPlayerVaults(uuid_p).keySet().forEach(key -> {
+                                ClickEvent click = new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/vault open " + uuid_p + " " + key);
+                                VaultInventory vi = VaultSavedData.INSTANCE.getVaultOrCreate(uuid_p, key);
+                                MutableComponent link = Component.literal(key.toString());
+                                switch (vi.getType()) {
+                                    case GIFT:
+                                        link.append("\uD83C\uDF81");
+                                        break;
+                                    default:
+                                        link.append("\uD83D\uDCE6");
+                                        break;
+                                }
+                                c.getSource().sendSystemMessage(link.setStyle(link.getStyle().withClickEvent(click)).append(vi.getDisplayName()));
+                            });
+                            return 1;
+                        })
+                    ).executes( c -> {
                             if (VaultSavedData.INSTANCE.get().isEmpty()){
                                 c.getSource().sendSystemMessage(Component.literal("没有可用的保险库。"));
                             }else {
