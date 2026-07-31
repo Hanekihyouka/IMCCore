@@ -21,5 +21,6 @@ public class IMCCoreCommand {
         setLoreLine.register(event.getDispatcher());
         link.register(event.getDispatcher());
         gift.register(event.getDispatcher());
+        mount.register(event.getDispatcher());
     }
 }

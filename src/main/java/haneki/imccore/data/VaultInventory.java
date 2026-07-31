@@ -98,7 +98,7 @@ public class VaultInventory implements IVaultInventory {
 
     @Override
     public void setChanged() {
-
+        VaultSavedData.INSTANCE.setDirty();
     }
 
     @Override
