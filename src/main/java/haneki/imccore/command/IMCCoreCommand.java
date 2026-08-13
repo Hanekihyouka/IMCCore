@@ -22,5 +22,6 @@ public class IMCCoreCommand {
         link.register(event.getDispatcher());
         gift.register(event.getDispatcher());
         mount.register(event.getDispatcher());
+        status.register(event.getDispatcher());
     }
 }

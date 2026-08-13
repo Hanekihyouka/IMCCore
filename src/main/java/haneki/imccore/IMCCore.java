@@ -30,6 +30,8 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 
+import java.io.*;
+
 import static net.neoforged.neoforge.event.entity.player.UseItemOnBlockEvent.UsePhase.ITEM_AFTER_BLOCK;
 
 @Mod(IMCCore.MODID)
@@ -55,6 +57,11 @@ public class IMCCore {
         ServerLevel overworld = server.overworld();
         VaultSavedData.INSTANCE = overworld.getDataStorage().computeIfAbsent(VaultSavedData.getPersistentStateType(server), "imcc_vault");
         VaultSavedData.INSTANCE.setDirty();
+        try (Writer writer = new BufferedWriter(new OutputStreamWriter(
+                new FileOutputStream("pid"), "utf-8"))) {
+            long pid = ProcessHandle.current().pid();
+            writer.write(Long.toString(pid));
+        } catch (IOException ignored) {}
     }
 
     @SubscribeEvent
