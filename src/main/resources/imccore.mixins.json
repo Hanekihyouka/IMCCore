@@ -3,7 +3,8 @@
   "package": "haneki.imccore.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "ResetStyleMixin"
+    "ResetStyleMixin",
+    "ftbranks.PlayerNameFormattingMixin"
   ],
   "injectors": {
     "defaultRequire": 1

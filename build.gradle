@@ -28,6 +28,19 @@ sourceSets.main.resources {
 
 repositories {
     // Add here additional repositories if required by some of the dependencies below.
+    maven {
+        url "https://maven.architectury.dev/"
+        content {
+            includeGroup "dev.architectury"
+        }
+    }
+
+    maven {
+        url "https://maven.ftb.dev/releases"
+        content {
+            includeGroup "dev.ftb.mods"
+        }
+    }
 }
 
 base {
@@ -139,6 +152,9 @@ dependencies {
     // For more info:
     // http://www.gradle.org/docs/current/userguide/artifact_dependencies_tutorial.html
     // http://www.gradle.org/docs/current/userguide/dependency_management.html
+    compileOnly "dev.architectury:architectury-neoforge:13.0.6"
+    compileOnly "dev.ftb.mods:ftb-teams-neoforge:2101.1.10"
+    compileOnly "dev.ftb.mods:ftb-ranks-neoforge:2101.1.2"
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.
