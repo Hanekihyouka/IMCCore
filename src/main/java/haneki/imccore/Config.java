@@ -16,6 +16,10 @@ public class Config {
             .comment("限制到特定维度。")
             .defineListAllowEmpty("Restricted_Dimension", List.of("resource_world:overworld", "resource_world:nether", "resource_world:end", "resource_world:twilight"), () -> "", (o) -> true);
 
+    public static final ModConfigSpec.IntValue Max_Vaults_Per_Player = BUILDER
+            .comment("每名玩家最多可以创建的保险库数量。")
+            .defineInRange("Max_Vaults_Per_Player", 10, 1, 1000);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     private static boolean validateItemName(final Object obj) {

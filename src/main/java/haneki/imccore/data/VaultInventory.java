@@ -15,26 +15,65 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.Consumer;
+
+/**
+ * 通用的 9 x N 物品容器，保险库与礼物盒共用。
+ * 容器本身不关心存储位置，只在内容变化时通过 {@code changeListener} 通知所属的数据对象。
+ */
 public class VaultInventory implements IVaultInventory {
-    private final NonNullList<ItemStack> contents;
+    public static final int MIN_ROWS = 1;
+    public static final int MAX_ROWS = 6;
 
+    private NonNullList<ItemStack> contents;
+    private final Runnable changeListener;
     private MenuBuilder menuBuilder = null;
+    private Consumer<Player> closeListener = null;
+    private Component customName = Component.empty();
+    private Component defaultTitle = Component.empty();
+    private int openCount = 0;
 
-    private Component displayname = Component.empty();
+    public VaultInventory(int rows, Runnable changeListener) {
+        this.contents = NonNullList.withSize(clampRows(rows) * 9, ItemStack.EMPTY);
+        this.changeListener = changeListener;
+    }
 
-    private VaultType type = VaultType.VAULT;
+    public static int clampRows(int rows) {
+        return Math.max(MIN_ROWS, Math.min(MAX_ROWS, rows));
+    }
 
-    public VaultInventory(NonNullList<ItemStack> contents) {
-        if (!contents.isEmpty()){
-            this.contents = contents;
-        }else {
-            this.contents = NonNullList.withSize(27, ItemStack.EMPTY);
+    public int getRows() {
+        return contents.size() / 9;
+    }
+
+    /** 尝试调整行数。缩小时被裁掉的格子必须为空，正在被打开时不允许调整。 */
+    public boolean resize(int rows) {
+        rows = clampRows(rows);
+        if (isInUse()) return false;
+        int newSize = rows * 9;
+        for (int i = newSize; i < contents.size(); i++) {
+            if (!contents.get(i).isEmpty()) return false;
         }
+        NonNullList<ItemStack> next = NonNullList.withSize(newSize, ItemStack.EMPTY);
+        for (int i = 0; i < Math.min(newSize, contents.size()); i++) {
+            next.set(i, contents.get(i));
+        }
+        this.contents = next;
+        setChanged();
+        return true;
+    }
+
+    public boolean isInUse() {
+        return openCount > 0;
     }
 
     @Override
     public void setMenuBuilder(MenuBuilder builder) {
         this.menuBuilder = builder;
+    }
+
+    public void setCloseListener(Consumer<Player> listener) {
+        this.closeListener = listener;
     }
 
     @Override
@@ -49,17 +88,19 @@ public class VaultInventory implements IVaultInventory {
         return result;
     }
 
+    public void loadFromTag(CompoundTag tag, HolderLookup.Provider provider) {
+        ContainerHelper.loadAllItems(tag, this.contents, provider);
+    }
+
     @Override
     public int getContainerSize() {
-        return 27;
+        return contents.size();
     }
 
     @Override
     public boolean isEmpty() {
-        for (ItemStack itemstack : this.contents) {
-            if (!itemstack.isEmpty()) {
-                return false;
-            }
+        for (ItemStack stack : this.contents) {
+            if (!stack.isEmpty()) return false;
         }
         return true;
     }
@@ -71,34 +112,28 @@ public class VaultInventory implements IVaultInventory {
 
     @Override
     public ItemStack removeItem(int slot, int amount) {
-        ItemStack itemstack = ContainerHelper.removeItem(this.contents, slot, amount);
-        if (!itemstack.isEmpty()) {
-            this.setChanged();
-        }
-        return itemstack;
+        ItemStack result = ContainerHelper.removeItem(this.contents, slot, amount);
+        if (!result.isEmpty()) setChanged();
+        return result;
     }
 
     @Override
     public ItemStack removeItemNoUpdate(int slot) {
         ItemStack result = ContainerHelper.takeItem(contents, slot);
-        if (!result.isEmpty()) {
-            this.setChanged();
-        }
+        if (!result.isEmpty()) setChanged();
         return result;
     }
 
     @Override
     public void setItem(int slot, ItemStack stack) {
         this.contents.set(slot, stack);
-        if (stack.getCount() > this.getMaxStackSize()) {
-            stack.setCount(this.getMaxStackSize());
-        }
-        this.setChanged();
+        stack.limitSize(this.getMaxStackSize(stack));
+        setChanged();
     }
 
     @Override
     public void setChanged() {
-        VaultSavedData.INSTANCE.setDirty();
+        if (changeListener != null) changeListener.run();
     }
 
     @Override
@@ -106,6 +141,16 @@ public class VaultInventory implements IVaultInventory {
         return true;
     }
 
+    @Override
+    public void startOpen(Player player) {
+        openCount++;
+    }
+
+    @Override
+    public void stopOpen(Player player) {
+        openCount = Math.max(0, openCount - 1);
+        if (closeListener != null) closeListener.accept(player);
+    }
 
     @Override
     public void clearContent() {
@@ -116,39 +161,44 @@ public class VaultInventory implements IVaultInventory {
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
         if (menuBuilder != null) {
-            return menuBuilder.build(id, inventory, this, getContainerSize() / 9);
+            return menuBuilder.build(id, inventory, this, getRows());
         }
-        return switch (getContainerSize()) {
-            case 9 -> new ChestMenu(MenuType.GENERIC_9x1, id, inventory, this, 1);
-            case 18 -> new ChestMenu(MenuType.GENERIC_9x2, id, inventory, this, 2);
-            case 36 -> new ChestMenu(MenuType.GENERIC_9x4, id, inventory, this, 4);
-            case 45 -> new ChestMenu(MenuType.GENERIC_9x5, id, inventory, this, 5);
-            case 54 -> ChestMenu.sixRows(id, inventory, this);
+        return switch (getRows()) {
+            case 1 -> new ChestMenu(MenuType.GENERIC_9x1, id, inventory, this, 1);
+            case 2 -> new ChestMenu(MenuType.GENERIC_9x2, id, inventory, this, 2);
+            case 4 -> new ChestMenu(MenuType.GENERIC_9x4, id, inventory, this, 4);
+            case 5 -> new ChestMenu(MenuType.GENERIC_9x5, id, inventory, this, 5);
+            case 6 -> ChestMenu.sixRows(id, inventory, this);
             default -> ChestMenu.threeRows(id, inventory, this);
         };
     }
 
+    /** 玩家自定义的名称，可能为空。 */
+    public Component getCustomName() {
+        return customName;
+    }
+
+    public void setCustomName(Component name) {
+        this.customName = name;
+        setChanged();
+    }
+
+    /** 加载数据时使用，不触发变更通知。 */
+    public void setCustomNameSilently(Component name) {
+        this.customName = name;
+    }
+
+    public boolean hasCustomName() {
+        return !customName.getString().isBlank();
+    }
+
+    public void setDefaultTitle(Component title) {
+        this.defaultTitle = title;
+    }
+
+    /** 菜单标题 / 列表显示名：有自定义名称则用自定义名称。 */
     @Override
     public Component getDisplayName() {
-        return displayname;
-    }
-
-    public void setDisplayname(Component name){
-        this.displayname = name;
-    }
-
-    public VaultType getType() {
-        return type;
-    }
-
-    public void setType(VaultType vaultType) {
-        this.type = vaultType;
-    }
-
-    public void setType(int vaultType) {
-        switch (vaultType){
-            case 0 : setType(VaultType.VAULT); break;
-            case 1 : setType(VaultType.GIFT); break;
-        }
+        return hasCustomName() ? customName : defaultTitle;
     }
 }

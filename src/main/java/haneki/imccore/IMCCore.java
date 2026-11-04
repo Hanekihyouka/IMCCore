@@ -1,14 +1,12 @@
 package haneki.imccore;
 
-import haneki.imccore.data.VaultSavedData;
-import haneki.imccore.data.VaultType;
+import haneki.imccore.data.GiftService;
+import haneki.imccore.data.PlayerDataManager;
 import haneki.imccore.text.stringParser;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
@@ -29,6 +27,8 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.io.*;
 
@@ -53,10 +53,7 @@ public class IMCCore {
     @SubscribeEvent
     public void onServerStarting(ServerStartingEvent event) {
         MinecraftServer server = event.getServer();
-        VaultSavedData.INSTANCE.clear();
-        ServerLevel overworld = server.overworld();
-        VaultSavedData.INSTANCE = overworld.getDataStorage().computeIfAbsent(VaultSavedData.getPersistentStateType(server), "imcc_vault");
-        VaultSavedData.INSTANCE.setDirty();
+        PlayerDataManager.init(server);
         try (Writer writer = new BufferedWriter(new OutputStreamWriter(
                 new FileOutputStream("pid"), "utf-8"))) {
             long pid = ProcessHandle.current().pid();
@@ -76,23 +73,28 @@ public class IMCCore {
 
     @SubscribeEvent
     public void onPlayerJoin(PlayerEvent.PlayerLoggedInEvent event){
-        Player player = event.getEntity();
-        if (VaultSavedData.INSTANCE.exist(player.getUUID())){
-            if (!VaultSavedData.INSTANCE.getPlayerVaults(player.getUUID()).isEmpty()) {
-                VaultSavedData.INSTANCE.getPlayerVaults(player.getUUID()).forEach((vault, vi) -> {
-                    if (vi.getType() == VaultType.GIFT) {
-                        ClickEvent click = new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/gift open " + vault);
-                        MutableComponent link = Component.literal("\uD83C\uDF81");
-                        if (vi.getDisplayName().getString().isBlank()) {
-                            link.append("神秘礼品");
-                        } else {
-                            link.append(vi.getDisplayName());
-                        }
-                        player.sendSystemMessage(link.setStyle(link.getStyle().withClickEvent(click)));
-                    }
-                });
-            }
+        if (event.getEntity() instanceof ServerPlayer player) {
+            // 首次进服时创建 vault.dat / gift.dat，然后提醒礼物
+            PlayerDataManager.ensurePlayer(player.getUUID());
+            GiftService.notifyPlayer(player);
         }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event){
+        PlayerDataManager.flush();
+    }
+
+    @SubscribeEvent
+    public void onServerTick(ServerTickEvent.Post event){
+        if (event.getServer().getTickCount() % 600 == 0) {
+            PlayerDataManager.flush();
+        }
+    }
+
+    @SubscribeEvent
+    public void onServerStopping(ServerStoppingEvent event){
+        PlayerDataManager.shutdown();
     }
 
     @SubscribeEvent
