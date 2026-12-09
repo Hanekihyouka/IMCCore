@@ -87,7 +87,7 @@ public class IMCCore {
 
     @SubscribeEvent
     public void onServerTick(ServerTickEvent.Post event){
-        if (event.getServer().getTickCount() % 600 == 0) {
+        if (event.getServer().getTickCount() % 3000 == 0) {
             PlayerDataManager.flush();
         }
     }

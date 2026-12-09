@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * /gift list | open &lt;id&gt; | claim &lt;id&gt; | send &lt;player&gt;
+ * /gift list | open &lt;id&gt; | claim &lt;id&gt; | send &lt;player&gt; [name]
  * 管理员(权限 2)：/gift system create [name] | list | delete &lt;id&gt;
  */
 public class gift {
@@ -34,7 +34,10 @@ public class gift {
                         .then(idArg(p -> PlayerDataManager.global().getUnclaimed(p.getUUID()).stream().map(e -> e.box.getId()).toList())
                                 .executes(gift::claim)))
                 .then(Commands.literal("send")
-                        .then(Commands.argument("player", GameProfileArgument.gameProfile()).executes(gift::send)))
+                        .then(Commands.argument("player", GameProfileArgument.gameProfile())
+                                .executes(c -> send(c, null))
+                                .then(Commands.argument("name", StringArgumentType.greedyString())
+                                        .executes(c -> send(c, StringArgumentType.getString(c, "name"))))))
                 .then(Commands.literal("system").requires(s -> s.hasPermission(2))
                         .then(Commands.literal("create")
                                 .executes(c -> createSystem(c, null))
@@ -110,7 +113,7 @@ public class gift {
         return 1;
     }
 
-    private static int send(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+    private static int send(CommandContext<CommandSourceStack> c, String name) throws CommandSyntaxException {
         ServerPlayer player = c.getSource().getPlayerOrException();
         Collection<GameProfile> profiles = GameProfileArgument.getGameProfiles(c, "player");
         if (profiles.size() != 1) {
@@ -119,8 +122,9 @@ public class gift {
         }
         GameProfile target = profiles.iterator().next();
         player.sendSystemMessage(Component.literal("请把要送给 " + target.getName() + " 的物品放入界面，关闭界面后发送。"));
-        GiftService.openCompose(player, Component.literal("送给 " + target.getName() + " 的礼物"), GiftService.PLAYER_GIFT_ROWS,
-                content -> GiftService.sendToPlayer(player.server, player, target.getId(), target.getName(), content));
+        Component title = name == null ? null : stringParser.stringToText(name);
+        GiftService.openCompose(player, title == null ? Component.literal("送给 " + target.getName() + " 的礼物") : title, GiftService.PLAYER_GIFT_ROWS,
+                content -> GiftService.sendToPlayer(player.server, player, target.getId(), target.getName(), title, content));
         return 1;
     }
 

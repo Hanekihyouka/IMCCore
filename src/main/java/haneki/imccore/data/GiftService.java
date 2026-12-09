@@ -35,11 +35,12 @@ public final class GiftService {
         player.openMenu(box);
     }
 
-    /** 向目标玩家（可离线）发送礼物，并在其在线时立刻提醒。 */
-    public static void sendToPlayer(MinecraftServer server, ServerPlayer sender, UUID target, String targetName, VaultInventory content) {
+    /** 向目标玩家（可离线）发送礼物，并在其在线时立刻提醒。{@code name} 为空时使用默认名称。 */
+    public static void sendToPlayer(MinecraftServer server, ServerPlayer sender, UUID target, String targetName, Component name, VaultInventory content) {
         PlayerGiftData data = PlayerDataManager.gifts(target);
         GiftBox box = data.add(sender.getUUID(), sender.getGameProfile().getName(), content.getRows());
         box.copyItemsFrom(content);
+        if (name != null) box.getItems().setCustomName(name);
         content.clearContent();
         sender.sendSystemMessage(Component.literal("已将礼物发送给 " + targetName + "。"));
         ServerPlayer online = server.getPlayerList().getPlayer(target);

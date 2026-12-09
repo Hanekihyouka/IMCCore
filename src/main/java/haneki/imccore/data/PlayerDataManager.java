@@ -1,17 +1,9 @@
 package haneki.imccore.data;
 
-import haneki.imccore.IMCCore;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
@@ -43,7 +35,6 @@ public final class PlayerDataManager {
         root = dataDir.resolve("imcc_vault");
         global = new GlobalGiftData(dataDir.resolve("imcc_global_gift.dat"));
         global.loadOrCreate(registries);
-        migrateLegacy(dataDir.resolve("imcc_vault.dat"));
     }
 
     public static void shutdown() {
@@ -84,39 +75,5 @@ public final class PlayerDataManager {
     public static void ensurePlayer(UUID player) {
         vaults(player);
         gifts(player);
-    }
-
-    /** 迁移旧版单文件 imcc_vault.dat：普通保险库 -> vault.dat，礼物类型 -> gift.dat。 */
-    private static void migrateLegacy(Path legacy) {
-        if (!Files.exists(legacy)) return;
-        try {
-            CompoundTag data = NbtIo.readCompressed(legacy, NbtAccounter.unlimitedHeap()).getCompound("data");
-            int vaultCount = 0, giftCount = 0;
-            for (Tag p : data.getCompound("vault").getList("players", Tag.TAG_COMPOUND)) {
-                CompoundTag player = (CompoundTag) p;
-                UUID owner = player.getUUID("player_uuid");
-                for (Tag v : player.getList("vaults", Tag.TAG_COMPOUND)) {
-                    CompoundTag old = (CompoundTag) v;
-                    Component name = old.contains("name") ? Component.Serializer.fromJson(old.getString("name"), registries) : null;
-                    VaultInventory target;
-                    if (old.getInt("type") == 1) {
-                        GiftBox box = gifts(owner).add(null, "系统", 3);
-                        target = box.getItems();
-                        giftCount++;
-                    } else {
-                        PlayerVaultData vd = vaults(owner);
-                        target = vd.get(vd.create(3, null));
-                        vaultCount++;
-                    }
-                    if (name != null) target.setCustomNameSilently(name);
-                    target.loadFromTag(old.getCompound("Inventory"), registries);
-                }
-            }
-            flush();
-            Files.move(legacy, legacy.resolveSibling("imcc_vault.dat.migrated"));
-            IMCCore.LOGGER.info("已迁移旧版保险库数据: {} 个保险库, {} 个礼物。", vaultCount, giftCount);
-        } catch (IOException | RuntimeException e) {
-            IMCCore.LOGGER.error("迁移旧版 imcc_vault.dat 失败，旧文件保持不变。", e);
-        }
     }
 }
